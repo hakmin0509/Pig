@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>토스 자동매매 대시보드</title>
+<style>
+  :root{
+    color-scheme:dark;
+    --bg:#0B0E13; --panel:#12161D; --panel2:#0F1319; --line:#212934; --line2:#1A212B;
+    --ink:#EDF1F7; --ink2:#B6C0CE; --sub:#7C8899;
+    --blue:#3182F6; --blue-dim:#1B3A66; --blue-weak:#13233A;
+    --up:#FF5A67; --up-weak:#2A1A1F; --down:#5A8DFF; --down-weak:#16223A;
+    --ok:#2ED3A0; --warn:#FFC24B; --warn-weak:#2A2214;
+    --mono:ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans:-apple-system, BlinkMacSystemFont, "Segoe UI", "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:
+      radial-gradient(1200px 600px at 80% -10%, #101a2b 0%, transparent 60%), var(--bg);
+      color:var(--ink); font-family:var(--sans); font-size:14px; line-height:1.5; -webkit-font-smoothing:antialiased}
+  .mono{font-family:var(--mono); font-variant-numeric:tabular-nums; letter-spacing:-.01em}
+  a{color:#8CB8FF}
+  .wrap{max-width:1320px; margin:0 auto; padding:0 18px 40px}
+
+  /* ── 헤더 ───────────────────────────── */
+  header{position:sticky; top:0; z-index:20; backdrop-filter:blur(12px);
+    background:rgba(11,14,19,.82); border-bottom:1px solid var(--line)}
+  .top{display:flex; align-items:center; gap:14px; height:66px; flex-wrap:wrap}
+  .logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(150deg,#3182F6,#1B4FD8);
+    display:grid;place-items:center; flex:0 0 auto; box-shadow:0 4px 16px rgba(49,130,246,.35)}
+  .logo svg{width:21px;height:21px}
+  .titles{min-width:0; flex:1 1 220px}
+  .titles h1{margin:0; font-size:16px; letter-spacing:-.03em}
+  .titles p{margin:1px 0 0; font-size:11.5px; color:var(--sub); letter-spacing:-.01em}
+  .badge{display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; border-radius:8px;
+    font-size:12px; font-weight:700; letter-spacing:-.01em; white-space:nowrap;
+    background:var(--blue-weak); color:#8CB8FF; border:1px solid var(--line)}
+  .badge i{width:6px;height:6px;border-radius:50%;background:currentColor;display:block}
+  .badge.live{background:var(--up-weak); color:var(--up); border-color:#4a2730}
+  .badge.demo{background:var(--warn-weak); color:var(--warn); border-color:#3d3319}
+  .badge.off{background:var(--panel2); color:var(--sub)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--sub);display:inline-block}
+  .dot.on{background:var(--ok); box-shadow:0 0 0 3px rgba(46,211,160,.15)}
+  .actions{display:flex; gap:8px; flex:0 0 auto}
+  button{font-family:var(--sans); font-size:13px; font-weight:700; letter-spacing:-.01em; border-radius:9px;
+    border:1px solid var(--line); background:var(--panel); color:var(--ink); height:36px; padding:0 14px; cursor:pointer}
+  button:hover{border-color:#33404f}
+  button:disabled{opacity:.45; cursor:not-allowed}
+  button.primary{background:var(--blue); border-color:var(--blue); color:#fff}
+  button.primary:hover{background:#2b74e6}
+  button.danger{background:#3a1a20; border-color:#5b2a33; color:#ff8b96}
+  button.ghost{background:transparent}
+  button.sm{height:30px; padding:0 10px; font-size:12px}
+  button:focus-visible{outline:2px solid var(--blue); outline-offset:2px}
+
+  /* ── 그리드 ─────────────────────────── */
+  .stats{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-top:18px}
+  @media (max-width:1080px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .grid{display:grid; grid-template-columns:minmax(0,1.32fr) minmax(0,1fr); gap:12px; margin-top:12px; align-items:start}
+  @media (min-width:1080px){
+    .grid{grid-template-areas:"ladder strategy" "account strategy" "log safety"}
+    .grid > .card:nth-child(1){grid-area:ladder}
+    .grid > .card:nth-child(2){grid-area:strategy}
+    .grid > .card:nth-child(3){grid-area:account}
+    .grid > .card:nth-child(4){grid-area:log}
+    .grid > .card:nth-child(5){grid-area:safety}
+  }
+  @media (max-width:1080px){.grid{grid-template-columns:minmax(0,1fr)}}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px; min-width:0}
+  .card h2{margin:0; font-size:12px; color:var(--sub); font-weight:700; letter-spacing:.02em;
+    display:flex; align-items:center; justify-content:space-between; gap:10px}
+  .card h2 .side{font-size:11px; color:var(--sub); font-weight:600}
+  .stat .k{font-size:11.5px; color:var(--sub); font-weight:600; letter-spacing:-.01em}
+  .stat .v{font-family:var(--mono); font-size:24px; font-weight:700; letter-spacing:-.03em; margin-top:4px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .stat .s{font-size:11.5px; color:var(--sub); margin-top:2px; letter-spacing:-.01em}
+  .up{color:var(--up)} .down{color:var(--down)} .ok{color:var(--ok)} .warn{color:var(--warn)}
+
+  .bar{height:6px; background:var(--line2); border-radius:99px; overflow:hidden; margin-top:9px}
+  .bar i{display:block; height:100%; background:var(--blue); border-radius:99px; transition:width .3s}
+  .bar.over i{background:var(--up)}
+
+  /* ── 표 ─────────────────────────────── */
+  table{width:100%; border-collapse:collapse; table-layout:fixed}
+  th{font-size:11px; color:var(--sub); text-align:right; font-weight:700; padding:0 0 8px;
+    border-bottom:1px solid var(--line); white-space:nowrap}
+  th:first-child, td:first-child{text-align:left; width:56px}
+  td{padding:8px 0; border-bottom:1px solid var(--line2); text-align:right;
+    font-family:var(--mono); font-size:12.5px; letter-spacing:-.02em; white-space:nowrap}
+  tr.next td{background:var(--blue-weak)}
+  tr.next td:first-child{box-shadow:inset 3px 0 0 var(--blue)}
+  tr.done{opacity:.55}
+  tr.over td{color:var(--warn)}
+  .step{display:inline-grid; place-items:center; min-width:26px; height:22px; padding:0 6px; border-radius:6px;
+    background:var(--blue-weak); color:#8CB8FF; font-size:11px; font-weight:700}
+  tr.next .step{background:var(--blue); color:#fff}
+  .muted{color:var(--sub)}
+
+  table.acc th:first-child, table.acc td:first-child{width:34%; text-align:left; white-space:normal}
+  table.acc td{font-size:12px}
+  table.acc .nm{display:block; color:var(--ink); font-family:var(--sans); font-weight:700; font-size:12.5px;
+    letter-spacing:-.02em; overflow:hidden; text-overflow:ellipsis}
+  table.acc .cd{display:block; color:var(--sub); font-family:var(--mono); font-size:10.5px; margin-top:1px}
+  table.acc .pnl{display:block; font-size:10.5px; margin-top:1px}
+
+  /* ── 폼 ─────────────────────────────── */
+  .form{display:grid; grid-template-columns:1fr 1fr; gap:10px 12px; margin-top:14px}
+  .form .full{grid-column:1/-1}
+  label.f{display:block; font-size:11.5px; color:var(--sub); font-weight:700; letter-spacing:-.01em; margin-bottom:5px}
+  input[type=text], input[type=number], select{
+    width:100%; height:38px; border-radius:9px; border:1px solid var(--line); background:var(--panel2);
+    color:var(--ink); font-family:var(--mono); font-size:13.5px; padding:0 11px; outline:none}
+  input:focus, select:focus{border-color:var(--blue)}
+  input.hint::placeholder{color:#4d5866}
+  .inline{display:flex; gap:8px; align-items:center}
+  .inline > *{min-width:0}
+  .switch{display:flex; align-items:center; gap:9px; font-size:12.5px; color:var(--ink2); font-weight:700}
+  .switch input{width:16px;height:16px;accent-color:var(--blue)}
+  .note{font-size:11.5px; color:var(--sub); line-height:1.55; margin-top:10px; letter-spacing:-.01em}
+  .note b{color:var(--ink2)}
+
+  /* ── 고수 기법 카드 ──────────────────── */
+  .kws .kwrow{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:12px}
+  @media (max-width:820px){.kws .kwrow{grid-template-columns:minmax(0,1fr)}}
+  .kw{display:block; width:100%; min-width:0; height:auto; text-align:left; padding:12px 13px; border-radius:12px;
+    background:var(--panel2); border:1px solid var(--line); color:inherit; font-weight:400; white-space:normal}
+  .kw:hover{border-color:#33404f}
+  .kw .em{font-size:18px; line-height:1}
+  .kw .nm{display:block; font-size:13px; font-weight:800; letter-spacing:-.02em; margin-top:5px}
+  .kw .rl{display:block; font-size:11px; color:var(--sub); margin-top:4px; line-height:1.5; font-weight:600;
+    white-space:normal}
+  .kw[aria-pressed="true"]{border-color:var(--blue); background:var(--blue-weak);
+    box-shadow:inset 0 0 0 1px rgba(49,130,246,.35)}
+  .kw[aria-pressed="true"] .nm{color:#9CC2FF}
+
+  /* ── 로그 ───────────────────────────── */
+  .logbox{margin-top:12px; max-height:340px; overflow:auto; border-top:1px solid var(--line2)}
+  .ev{display:grid; grid-template-columns:56px 52px minmax(0,1fr); gap:9px; padding:7px 0;
+    border-bottom:1px solid var(--line2); font-size:12px; align-items:start}
+  .ev .t{font-family:var(--mono); color:var(--sub); font-size:11px}
+  .ev .tag{font-size:10px; font-weight:800; letter-spacing:.03em; border-radius:5px; padding:1px 5px; text-align:center;
+    background:var(--panel2); color:var(--sub); border:1px solid var(--line)}
+  .ev .m{color:var(--ink2); word-break:break-word; letter-spacing:-.01em}
+  .ev.fill .tag{background:var(--blue-weak); color:#8CB8FF; border-color:#1e3a5f}
+  .ev.block .tag{background:var(--warn-weak); color:var(--warn); border-color:#3d3319}
+  .ev.error .tag{background:var(--up-weak); color:var(--up); border-color:#4a2730}
+  .ev.signal .m{color:var(--sub)}
+  .empty{color:var(--sub); font-size:12.5px; padding:18px 0}
+
+  .kv{display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--line2); font-size:12.5px}
+  .kv:last-child{border-bottom:0}
+  .kv .k{color:var(--sub)}
+  .kv .v{font-family:var(--mono); font-weight:600; text-align:right; min-width:0; word-break:break-all}
+
+  .banner{display:flex; gap:10px; align-items:flex-start; padding:11px 13px; border-radius:10px;
+    font-size:12.5px; line-height:1.55; margin-top:12px; letter-spacing:-.01em}
+  .banner.alert{background:var(--up-weak); color:#ff8b96; border:1px solid #4a2730}
+  .banner.warn{background:var(--warn-weak); color:var(--warn); border:1px solid #3d3319}
+  .banner.info{background:var(--blue-weak); color:#9CC2FF; border:1px solid #1e3a5f}
+  .banner b{font-weight:800}
+
+  .modal{position:fixed; inset:0; z-index:60; display:grid; place-items:center; padding:18px}
+  .modal[hidden]{display:none}
+  .modal .scrim{position:absolute; inset:0; background:rgba(4,7,11,.72)}
+  .sheet{position:relative; width:100%; max-width:440px; background:var(--panel); border:1px solid var(--line);
+    border-radius:16px; padding:22px; box-shadow:0 24px 60px rgba(0,0,0,.6)}
+  .sheet h3{margin:0 0 8px; font-size:17px; letter-spacing:-.03em}
+  .sheet p{margin:0 0 10px; font-size:12.5px; color:var(--ink2); line-height:1.6}
+  .sheet ul{margin:0 0 14px; padding-left:18px; font-size:12.5px; color:var(--ink2); line-height:1.7}
+  .sheet .row{display:flex; gap:8px; margin-top:16px}
+  .sheet .row button{flex:1}
+  .toast{position:fixed; left:50%; bottom:24px; transform:translate(-50%,8px); background:#1d2530; color:var(--ink);
+    border:1px solid var(--line); padding:10px 16px; border-radius:10px; font-size:12.5px; font-weight:700;
+    opacity:0; pointer-events:none; transition:.2s; z-index:80}
+  .toast.on{opacity:1; transform:translate(-50%,0)}
+  .toast.err{border-color:#5f2a34; color:#ff9aa4}
+  code{font-family:var(--mono); font-size:11.5px; background:var(--panel2); border:1px solid var(--line2);
+    padding:1px 5px; border-radius:5px; color:#9CC2FF}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap top">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M3 17.5 9 11l3.6 3.4L21 6" stroke="#fff" stroke-width="2.1"
+        stroke-linecap="round" stroke-linejoin="round"/><path d="M15.4 6H21v5.6" stroke="#fff" stroke-width="2.1"
+        stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div class="titles">
+      <h1>토스 자동매매 대시보드</h1>
+      <p>토스증권 Open API · 눌림목 · 변동성 돌파 · 평균회귀 <span id="clock" class="mono" style="margin-left:6px"></span></p>
+    </div>
+    <span class="badge" id="runBadge"><span class="dot"></span><span id="runText">정지</span></span>
+    <span class="badge" id="modeBadge"><i></i><span id="modeText">DRY_RUN</span></span>
+    <span class="badge off" id="brokerBadge"><span id="brokerText">연결 확인 중</span></span>
+    <div class="actions">
+      <button class="primary" id="btnStart">시작</button>
+      <button class="danger" id="btnStop" disabled>정지</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="banners"></div>
+
+  <!-- 고수 단타 기법 프리셋 -->
+  <section class="card kws" style="margin-top:12px">
+    <h2>고수 단타 기법 <span class="side">한 번 누르면 매수·익절·손절·보유 규칙이 세팅됩니다</span></h2>
+    <div class="kwrow" id="presetRow" role="group" aria-label="고수 기법 프리셋"></div>
+    <div class="note" id="presetNote">프리셋은 규칙만 바꿉니다. 종목·1회 금액·일일 한도는 그대로 둡니다.
+      종목은 그대로 두고 기법만 골라 써 보세요.</div>
+  </section>
+
+  <!-- 통계 -->
+  <section class="stats">
+    <div class="card stat">
+      <div class="k">현재가 / 기준가</div>
+      <div class="v" id="sPrice">—</div>
+      <div class="s" id="sPriceSub">시세 대기</div>
+    </div>
+    <div class="card stat">
+      <div class="k">보유 · 평균 단가</div>
+      <div class="v" id="sPos">0주</div>
+      <div class="s" id="sPosSub">평가손익 —</div>
+    </div>
+    <div class="card stat">
+      <div class="k">오늘 투입 / 한도</div>
+      <div class="v" id="sToday">0원</div>
+      <div class="bar" id="sBarBox"><i id="sBar" style="width:0%"></i></div>
+      <div class="s" id="sTodaySub">한도 0원</div>
+    </div>
+    <div class="card stat">
+      <div class="k">다음 매수 신호</div>
+      <div class="v" id="sNext">—</div>
+      <div class="s" id="sNextSub">—</div>
+    </div>
+  </section>
+
+  <div class="grid">
+    <!-- 사다리 -->
+    <section class="card">
+      <h2>매수 계획 <span class="side" id="ladderSide">—</span></h2>
+      <table>
+        <thead><tr><th>차수</th><th>매수 단가</th><th>수량</th><th>투입금</th><th>누적</th></tr></thead>
+        <tbody id="ladderBody"><tr><td colspan="5" class="empty">데이터를 불러오는 중…</td></tr></tbody>
+      </table>
+      <div class="note" id="ladderNote">표시된 단가는 기준가 대비 하락폭으로 계산한 <b>신호가</b>입니다. 실제 주문은 신호가에 지정가로 나갑니다. 봇을 시작하면 그 시점 현재가가 기준가로 확정됩니다.</div>
+    </section>
+
+    <!-- 전략 -->
+    <section class="card">
+      <h2>전략 설정 <span class="side">strategy.json</span></h2>
+      <form class="form" id="form" autocomplete="off">
+        <div><label class="f" for="f-symbol">종목 코드</label>
+          <input type="text" id="f-symbol" maxlength="6" placeholder="005930"></div>
+        <div><label class="f" for="f-name">종목명</label>
+          <input type="text" id="f-name" placeholder="삼성전자"></div>
+
+        <div><label class="f" for="f-base">기준가 (비우면 시작 현재가)</label>
+          <input type="number" id="f-base" step="10" placeholder="자동"></div>
+        <div><label class="f" for="f-poll">확인 주기(초)</label>
+          <input type="number" id="f-poll" min="3" max="600" step="1"></div>
+
+        <div><label class="f" for="f-drop">하락 기준(%)</label>
+          <input type="number" id="f-drop" min="0.5" max="20" step="0.1"></div>
+        <div><label class="f" for="f-tranches">분할 차수</label>
+          <input type="number" id="f-tranches" min="1" max="10" step="1"></div>
+
+        <div><label class="f" for="f-tp">목표 익절(%)</label>
+          <input type="number" id="f-tp" min="0.3" max="50" step="0.1"></div>
+        <div><label class="f" for="f-sl">손절(%) · 끄려면 아래 체크 해제</label>
+          <input type="number" id="f-sl" min="0.5" max="50" step="0.1"></div>
+
+        <div><label class="f" for="f-per">1회 매수금액(원)</label>
+          <input type="number" id="f-per" min="1000" step="10000"></div>
+        <div><label class="f" for="f-limit">일일 최대 한도(원)</label>
+          <input type="number" id="f-limit" min="1000" step="10000"></div>
+
+        <div><label class="f" for="f-pullback">눌림 기준(%) · 눌림목</label>
+          <input type="number" id="f-pullback" min="0.2" max="10" step="0.1"></div>
+        <div><label class="f" for="f-breakoutk">돌파 계수 k · 변동성 돌파</label>
+          <input type="number" id="f-breakoutk" min="0.1" max="1" step="0.05"></div>
+        <div><label class="f" for="f-hold">최대 보유(분) · 0=제한 없음</label>
+          <input type="number" id="f-hold" min="0" max="390" step="5"></div>
+        <div><label class="f" for="f-closemin">마감 몇 분 전 청산 · 0=안 함</label>
+          <input type="number" id="f-closemin" min="0" max="60" step="5"></div>
+
+        <div class="full inline">
+          <label class="switch"><input type="checkbox" id="f-slon"> 손절 사용</label>
+          <label class="switch"><input type="checkbox" id="f-hours"> 정규장에만 주문</label>
+          <label class="switch"><input type="checkbox" id="f-reenter"> 익절 후 같은 날 재진입</label>
+        </div>
+
+        <div class="full inline" style="margin-top:2px">
+          <button type="submit" class="primary" style="flex:0 0 auto">전략 저장</button>
+          <button type="button" class="ghost" id="btnBaseNow">현재가를 기준가로</button>
+          <button type="button" class="ghost" id="btnReset" style="margin-left:auto">상태 초기화</button>
+        </div>
+      </form>
+      <div class="note">저장하면 <code>strategy.json</code> 에 기록되고 다음 주기부터 바로 적용됩니다.
+        종목을 바꾸면 진행 상태는 초기화됩니다.</div>
+    </section>
+
+    <!-- 보유 종목 -->
+    <section class="card">
+      <h2>계좌 · 보유 종목 <span class="side" id="accSide">—</span></h2>
+      <table class="acc">
+        <thead><tr><th>종목</th><th>수량</th><th>평단</th><th>현재가</th><th>평가손익</th></tr></thead>
+        <tbody id="accBody"><tr><td colspan="5" class="empty">계좌 정보를 불러오는 중…</td></tr></tbody>
+      </table>
+      <div class="note" id="accNote">수량·평단·평가손익은 토스증권 <code>GET /api/v1/holdings</code> 기준입니다. 15초마다 갱신됩니다.</div>
+    </section>
+
+    <!-- 로그 -->
+    <section class="card">
+      <h2>최근 기록 <span class="side"><button class="sm ghost" id="btnRefresh">새로고침</button></span></h2>
+      <div class="logbox" id="logbox"><div class="empty">기록이 없습니다. <b>시작</b>을 누르면 여기에 표시됩니다.</div></div>
+    </section>
+
+    <!-- 연결/안전 -->
+    <section class="card">
+      <h2>연결 · 안전장치 <span class="side"><button class="sm ghost" id="btnCheck">연결 점검</button></span></h2>
+      <div class="kv"><span class="k">실행 모드</span><span class="v" id="cMode">—</span></div>
+      <div class="kv"><span class="k">브로커</span><span class="v" id="cBroker">—</span></div>
+      <div class="kv"><span class="k">client_id</span><span class="v" id="cClient">—</span></div>
+      <div class="kv"><span class="k">accountSeq</span><span class="v" id="cAccount">—</span></div>
+      <div class="kv"><span class="k">킬 스위치 (STOP)</span><span class="v" id="cKill">—</span></div>
+      <div class="kv"><span class="k">API 주소</span><span class="v" id="cUrl">—</span></div>
+      <div class="kv"><span class="k">작업 폴더</span><span class="v" id="cPath">—</span></div>
+
+      <div class="inline" style="margin-top:14px">
+        <button class="sm" id="btnDry" style="flex:1">가상 주문 (DRY_RUN)</button>
+        <button class="sm danger" id="btnLive" style="flex:1">실거래로 전환</button>
+      </div>
+      <div class="note">모드를 바꾸려면 봇을 <b>정지</b>한 상태여야 합니다. 실거래로 바꾸면 주문이
+        실제 계좌로 나갑니다.</div>
+    </section>
+  </div>
+</main>
+
+<!-- 실거래 확인 -->
+<div class="modal" id="liveModal" hidden>
+  <div class="scrim" data-close="1"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="liveTitle">
+    <h3 id="liveTitle">실거래로 전환할까요?</h3>
+    <p>토스증권 Open API에는 <b>모의투자 서버가 없습니다.</b> 전환하면 지금 설정한 금액·차수대로
+      실제 계좌에서 주문이 나갑니다.</p>
+    <ul>
+      <li>1회 매수금액과 일일 한도를 먼저 낮게 잡아 두세요.</li>
+      <li>가상 주문 로그에서 신호가·수량이 의도대로인지 확인했나요?</li>
+      <li>멈추려면 <b>정지</b> 버튼 또는 폴더에 <code>STOP</code> 파일을 만드세요.</li>
+    </ul>
+    <label class="switch" style="margin-bottom:4px"><input type="checkbox" id="liveAck"> 위 내용을 확인했습니다</label>
+    <div class="row">
+      <button class="ghost" id="liveCancel">취소</button>
+      <button class="danger" id="liveOk" disabled>실거래로 전환</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var S = { last:null, formLoaded:false, saving:false };
+
+  function fmt(n){ return (Math.round(Number(n)||0)).toLocaleString("ko-KR"); }
+  function won(n){ return fmt(n) + "원"; }
+  function pct(n){ var v = Number(n)||0; return (v>0?"+":v<0?"−":"") + Math.abs(v).toFixed(1) + "%"; }
+  function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+
+  function toast(msg, err){
+    var t = $("toast"); t.textContent = msg; t.className = "toast on" + (err ? " err" : "");
+    clearTimeout(t._h); t._h = setTimeout(function(){ t.className = "toast"; }, 2600);
+  }
+
+  function api(path, body){
+    var opt = body === undefined ? {headers:{"Accept":"application/json"}}
+      : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)};
+    return fetch(path, opt).then(function(r){
+      return r.json().catch(function(){ return {}; }).then(function(j){
+        if (!r.ok) throw new Error(j.error || ("요청 실패 (" + r.status + ")"));
+        return j;
+      });
+    });
+  }
+
+  function renderPresets(list, mode){
+    var row = $("presetRow");
+    if (!row || !list || !list.length) return;
+    if (row.dataset.built !== String(list.length)){
+      row.innerHTML = list.map(function(p){
+        return '<button type="button" class="kw" data-preset="' + p.key + '">' +
+          '<span class="em">' + p.emoji + '</span>' +
+          '<span class="nm">' + esc(p.label) + '</span>' +
+          '<span class="rl">' + esc((p.rules || []).slice(0, 3).join(' · ')) + '</span></button>';
+      }).join("");
+      row.dataset.built = String(list.length);
+    }
+    Array.prototype.forEach.call(row.children, function(b){
+      b.setAttribute("aria-pressed", b.dataset.preset === mode ? "true" : "false");
+    });
+  }
+
+  function modeLine(s, st){
+    if (st.mode === "breakout")
+      return "당일 시가 " + (s.day_open ? won(s.day_open) : "—") +
+        " · 돌파선 " + (s.breakout_target ? won(s.breakout_target) : "계산 중") +
+        " · k " + st.breakout_k + " · 마감 " + (st.exit_at_close ? (st.close_before_minutes + "분 전 청산") : "청산 없음");
+    if (st.mode === "pullback")
+      return "당일 고점 " + (s.pullback_ref ? won(s.pullback_ref) : "—") +
+        " · 추세 " + (s.trend ? (s.trend.up ? "상승" : "하락·횡보") : "판단 중(시세 20개 필요)") +
+        " · 보유 " + st.max_hold_minutes + "분 · 익절 +" + st.take_profit_pct + "% / 손절 −" + (st.stop_loss_pct == null ? 0 : st.stop_loss_pct) + "%";
+    return "기준가 " + won(st.base_price || 0) + " · " + st.drop_step_pct + "% 간격 " + st.tranches +
+      "차 · 익절 +" + st.take_profit_pct + "%";
+  }
+
+  /* ── 렌더 ─────────────────────────────── */
+  function render(s){
+    S.last = s;
+    var c = s.connection || {};
+    var st = s.strategy || {};
+    var state = s.state || {};
+    var pos = s.position || {qty:0, avg:0, unrealized:0};
+
+    // 배지
+    $("runText").textContent = s.running ? "가동 중" : "정지";
+    $("runBadge").firstElementChild.className = "dot" + (s.running ? " on" : "");
+    $("modeText").textContent = s.dry_run ? "DRY_RUN · 가상" : "실거래";
+    $("modeBadge").className = "badge" + (s.dry_run ? "" : " live");
+    $("brokerText").textContent = c.demo ? "DEMO 시세" : (c.configured ? "토스증권 연결" : "키 미설정");
+    $("brokerBadge").className = "badge" + (c.demo ? " demo" : (c.configured ? "" : " off"));
+
+    $("btnStart").disabled = s.running || !s.ok;
+    $("btnStop").disabled = !s.running;
+
+    // 배너
+    var b = "";
+    if (!s.ok && c.error){
+      b += '<div class="banner alert"><div><b>연결 준비 안 됨</b> — ' + esc(c.error) +
+        '<br><span class="muted">.env 에 키 4개를 채우고 서버를 다시 실행하세요. 화면만 보려면 <code>python3 server.py --demo</code></span></div></div>';
+    }
+    if (!s.dry_run){
+      b += '<div class="banner alert"><div><b>실거래 모드입니다.</b> 지금 주문은 실제 계좌로 나갑니다. 멈추려면 정지 버튼 또는 <code>STOP</code> 파일.</div></div>';
+    }
+    if (c.kill_switch){
+      b += '<div class="banner warn"><div><b>킬 스위치 작동 중</b> — 작업 폴더의 <code>STOP</code> 파일 때문에 매매를 하지 않습니다. 파일을 지우면 재개됩니다.</div></div>';
+    }
+    if (state.last_error){
+      b += '<div class="banner warn"><div><b>마지막 오류</b> — ' + esc(state.last_error) + '</div></div>';
+    }
+    $("banners").innerHTML = b;
+
+    // 고수 기법 프리셋
+    renderPresets(s.presets, st.mode);
+    var pset = s.preset || {};
+    $("presetNote").innerHTML = "<b>" + esc(pset.label || (st.mode || "평균회귀")) + "</b> · " +
+      esc(modeLine(s, st)) + " — 프리셋은 규칙만 바꿉니다(종목·금액 유지).";
+
+    // 통계
+    var last = Number(s.last_price)||0, base = Number(state.base_price)||0;
+    $("sPrice").textContent = last ? won(last) : "—";
+    if (last && base){
+      var d = (last/base - 1) * 100;
+      $("sPriceSub").innerHTML = "기준가 " + won(base) + " · <span class='" + (d<0?"down":"up") + "'>" + pct(d) + "</span>";
+    } else if (last && s.base_provisional){
+      $("sPriceSub").textContent = "시작하면 이 가격을 기준가로 잡습니다";
+    } else { $("sPriceSub").textContent = "시세 대기"; }
+
+    $("sPos").textContent = (pos.qty||0) + "주";
+    if (pos.qty){
+      var ur = Number(pos.unrealized)||0;
+      $("sPosSub").innerHTML = "평단 " + won(pos.avg) + " · <span class='" + (ur<0?"down":"up") + "'>" +
+        (ur>=0?"+":"−") + won(Math.abs(ur)) + "</span>";
+    } else { $("sPosSub").textContent = "보유 없음"; }
+
+    var di = Number(s.day_invested)||0, dl = Number(s.day_limit)||0;
+    $("sToday").textContent = won(di);
+    var used = dl ? Math.min(100, di/dl*100) : 0;
+    $("sBar").style.width = used.toFixed(1) + "%";
+    $("sBarBox").className = "bar" + (di > dl ? " over" : "");
+    $("sTodaySub").textContent = "한도 " + won(dl) + " · " + Math.round(used) + "% 사용";
+
+    var isBreak = st.mode === "breakout";
+    $("sNext").textContent = s.next_tranche
+      ? (isBreak ? "돌파선 " + won(s.next_level) : (s.next_tranche + "차 " + won(s.next_level)))
+      : "완료";
+    if (s.next_tranche && last && s.next_level){
+      var gap = (last/s.next_level - 1) * 100;
+      if (isBreak){
+        $("sNextSub").innerHTML = gap < -0.02
+          ? '현재가에서 <span class="up">' + pct(-gap) + '</span> 위로 돌파하면 매수'
+          : '<span class="up">돌파선을 넘었습니다</span> — 다음 주기에 매수';
+      } else {
+        $("sNextSub").innerHTML = gap > 0.02
+          ? '현재가에서 <span class="down">' + pct(-gap) + '</span> 더 떨어지면 매수'
+          : '<span class="up">신호가에 닿았습니다</span> — 다음 주기에 매수';
+      }
+    } else if (!s.next_tranche) { $("sNextSub").textContent = "모든 차수 소진"; }
+    else { $("sNextSub").textContent = "기준가를 먼저 잡아야 합니다"; }
+
+    // 사다리
+    var rows = s.ladder || [];
+    var doneCount = (state.tranches || []).filter(function(t){ return t.status !== "UNFILLED"; }).length;
+    $("ladderSide").textContent = st.mode === "breakout"
+      ? ("돌파선 " + (s.breakout_target ? fmt(s.breakout_target) : "—") + "원 · 1회 " + fmt(st.per_buy_krw) + "원")
+      : st.mode === "pullback"
+        ? ("고점 " + (s.pullback_ref ? fmt(s.pullback_ref) : "—") + "원 기준 · " + st.pullback_pct + "%+" +
+           (st.tranches > 1 ? " / " + st.drop_step_pct + "% 간격" : "") + " · " + st.tranches + "차")
+        : (st.symbol + " · " + (st.drop_step_pct) + "% 간격 · " + st.tranches + "차 · 1회 " + fmt(st.per_buy_krw) + "원" +
+           (s.base_provisional ? " · 현재가 임시" : ""));
+    $("ladderNote").innerHTML = st.mode === "breakout"
+      ? "돌파선은 <b>당일 시가 + 전일 변동폭 × k</b>로 계산합니다. 일봉을 못 받으면 설정한 변동폭 추정치(prev_day_range_pct)를 씁니다."
+      : st.mode === "pullback"
+        ? "신호가는 <b>당일 고점 대비 눌림 폭</b>입니다. 5선이 20선 위(상승 추세)일 때만 주문하고, 보유 시간을 넘기면 시간 청산합니다."
+        : "표시된 단가는 기준가 대비 하락폭으로 계산한 <b>신호가</b>입니다. 실제 주문은 신호가에 지정가로 나갑니다. 봇을 시작하면 그 시점 현재가로 기준가를 확정합니다.";
+    if (!rows.length){
+      $("ladderBody").innerHTML = '<tr><td colspan="5" class="empty">기준가가 없습니다. 봇을 시작하면 현재가로 잡습니다.</td></tr>';
+    } else {
+      var html = "";
+      rows.forEach(function(r){
+        var cls = r.n <= doneCount ? "done" : (r.n === s.next_tranche ? "next" : "");
+        if (r.over_limit) cls += " over";
+        html += "<tr class='" + cls + "'><td><span class='step'>" + r.n + "차</span></td>" +
+          "<td>" + fmt(r.price) + "</td><td>" + r.qty + "주</td>" +
+          "<td>" + fmt(r.amount) + "</td><td class='muted'>" + fmt(r.cum) + "</td></tr>";
+      });
+      $("ladderBody").innerHTML = html;
+    }
+
+    // 연결
+    $("cMode").textContent = s.dry_run ? "DRY_RUN (가상 주문)" : "실거래";
+    $("cMode").className = "v " + (s.dry_run ? "ok" : "up");
+    $("cBroker").textContent = c.demo ? "demo (가상 시세)" : (s.ok ? "토스증권 Open API" : "연결 안 됨");
+    $("cClient").textContent = c.client_id_masked || "(없음)";
+    $("cAccount").textContent = c.account_seq || "(없음)";
+    $("cKill").innerHTML = c.kill_switch ? "<span class='warn'>작동 중</span>" : "<span class='ok'>없음</span>";
+    $("cUrl").textContent = c.base_url || "";
+    $("cPath").textContent = c.paths || "";
+
+    // 폼 (최초 1회, 저장 중이 아닐 때만 덮어쓰기)
+    if (!S.formLoaded && st.symbol){ fillForm(st); S.formLoaded = true; }
+
+    // 계좌 · 보유 종목
+    var acc = s.account || {};
+    if (acc.ok){
+      $("accSide").textContent = "매수 가능 " + won(acc.cash) + " · 총 평가 " + won(acc.market_value);
+      var items = acc.items || [];
+      if (!items.length){
+        $("accBody").innerHTML = '<tr><td colspan="5" class="empty">보유 종목이 없습니다.</td></tr>';
+      } else {
+        var ah = "";
+        items.forEach(function(it){
+          var cls = it.pnl < 0 ? "down" : "up";
+          ah += "<tr><td><span class='nm'>" + esc(it.name) + "</span><span class='cd'>" + esc(it.symbol) + "</span></td>" +
+            "<td>" + fmt(it.qty) + "</td><td>" + fmt(it.avg) + "</td><td>" + fmt(it.last) + "</td>" +
+            "<td class='" + cls + "'>" + (it.pnl >= 0 ? "+" : "−") + fmt(Math.abs(it.pnl)) +
+            "<span class='pnl " + cls + "'>" + pct(it.pnl_rate) + "</span></td></tr>";
+        });
+        $("accBody").innerHTML = ah;
+      }
+      $("accNote").innerHTML = "총 평가손익 <b class='" + (acc.pnl < 0 ? "down" : "up") + "'>" +
+        (acc.pnl >= 0 ? "+" : "−") + won(Math.abs(acc.pnl)) + " (" + pct(acc.pnl_rate) + ")</b> · " +
+        "토스증권 holdings 기준 · 15초마다 갱신";
+    } else {
+      $("accSide").textContent = "정보 없음";
+      $("accBody").innerHTML = '<tr><td colspan="5" class="empty">' +
+        esc(acc.error || "계좌 정보를 아직 못 받았습니다. 키·계좌 설정을 확인하세요.") + '</td></tr>';
+    }
+
+    renderLog(s.events || []);
+    $("clock").textContent = (s.now || "").slice(11, 19);
+  }
+
+  function fillForm(st){
+    $("f-symbol").value = st.symbol || "";
+    $("f-name").value = st.name || "";
+    $("f-base").value = st.base_price || "";
+    $("f-poll").value = st.poll_seconds || 30;
+    $("f-drop").value = st.drop_step_pct;
+    $("f-tranches").value = st.tranches;
+    $("f-tp").value = st.take_profit_pct;
+    $("f-sl").value = st.stop_loss_pct == null ? 5 : st.stop_loss_pct;
+    $("f-per").value = st.per_buy_krw;
+    $("f-limit").value = st.daily_limit_krw;
+    $("f-slon").checked = st.stop_loss_pct != null;
+    $("f-hours").checked = !!st.market_hours_only;
+    $("f-reenter").checked = !!st.reenter_same_day;
+    $("f-pullback").value = st.pullback_pct;
+    $("f-breakoutk").value = st.breakout_k;
+    $("f-hold").value = st.max_hold_minutes;
+    $("f-closemin").value = st.exit_at_close ? st.close_before_minutes : 0;
+  }
+
+  var EV_TAG = {fill:"체결", order:"주문", block:"차단", error:"오류", signal:"신호", info:"정보"};
+  function renderLog(events){
+    var box = $("logbox");
+    if (!events.length){ box.innerHTML = '<div class="empty">기록이 없습니다. <b>시작</b>을 누르면 여기에 표시됩니다.</div>'; return; }
+    var html = "";
+    events.slice().reverse().forEach(function(e){
+      var t = (e.ts || "").slice(11, 19);
+      html += "<div class='ev " + esc(e.kind) + "'><span class='t'>" + esc(t) + "</span>" +
+        "<span class='tag'>" + (EV_TAG[e.kind] || e.kind) + "</span>" +
+        "<span class='m'>" + esc(e.message) + "</span></div>";
+    });
+    box.innerHTML = html;
+  }
+
+  /* ── 폴링 ─────────────────────────────── */
+  function load(){
+    return fetch("/api/state", {headers:{"Accept":"application/json"}})
+      .then(function(r){ return r.json(); })
+      .then(render)
+      .catch(function(){ $("runText").textContent = "연결 끊김"; });
+  }
+  load();
+  setInterval(load, 3000);
+
+  /* ── 동작 ─────────────────────────────── */
+  $("btnStart").addEventListener("click", function(){
+    api("/api/start", {}).then(function(){ toast("봇을 시작했습니다"); load(); })
+      .catch(function(e){ toast(e.message, true); });
+  });
+  $("btnStop").addEventListener("click", function(){
+    api("/api/stop", {}).then(function(){ toast("봇을 정지했습니다"); load(); })
+      .catch(function(e){ toast(e.message, true); });
+  });
+  $("btnRefresh").addEventListener("click", function(){ load(); toast("새로고침"); });
+
+  $("presetRow").addEventListener("click", function(e){
+    var b = e.target.closest(".kw"); if (!b) return;
+    api("/api/preset", {preset: b.dataset.preset}).then(function(j){
+      toast("기법 적용 — " + (j.preset ? j.preset.label : ""));
+      S.formLoaded = false; load();
+    }).catch(function(err){ toast(err.message, true); });
+  });
+
+  $("form").addEventListener("submit", function(ev){
+    ev.preventDefault();
+    var body = {
+      symbol: $("f-symbol").value.trim().toUpperCase(),
+      name: $("f-name").value.trim() || $("f-symbol").value.trim(),
+      base_price: $("f-base").value ? parseInt($("f-base").value, 10) : null,
+      poll_seconds: parseInt($("f-poll").value || "30", 10),
+      drop_step_pct: parseFloat($("f-drop").value || "2"),
+      tranches: parseInt($("f-tranches").value || "5", 10),
+      take_profit_pct: parseFloat($("f-tp").value || "3"),
+      stop_loss_pct: $("f-slon").checked ? parseFloat($("f-sl").value || "5") : null,
+      per_buy_krw: parseInt($("f-per").value || "100000", 10),
+      daily_limit_krw: parseInt($("f-limit").value || "500000", 10),
+      market_hours_only: $("f-hours").checked,
+      reenter_same_day: $("f-reenter").checked,
+      pullback_pct: parseFloat($("f-pullback").value || "1"),
+      breakout_k: parseFloat($("f-breakoutk").value || "0.5"),
+      max_hold_minutes: parseInt($("f-hold").value || "0", 10),
+      exit_at_close: parseInt($("f-closemin").value || "0", 10) > 0,
+      close_before_minutes: parseInt($("f-closemin").value || "0", 10)
+    };
+    if (!body.symbol){ toast("종목 코드를 입력하세요", true); return; }
+    api("/api/strategy", body).then(function(j){
+      toast(j.reset ? "저장했습니다 · 종목이 바뀌어 상태를 초기화했습니다" : "전략을 저장했습니다");
+      S.formLoaded = false;
+      load();
+    }).catch(function(e){ toast(e.message, true); });
+  });
+
+  $("btnBaseNow").addEventListener("click", function(){
+    var last = S.last && S.last.last_price;
+    if (!last){ toast("아직 현재가를 못 받았습니다", true); return; }
+    api("/api/base-price", {base_price: last}).then(function(){ toast("기준가를 " + won(last) + "로 잡았습니다"); load(); })
+      .catch(function(e){ toast(e.message, true); });
+  });
+
+  $("btnReset").addEventListener("click", function(){
+    if (this.dataset.armed !== "1"){
+      this.dataset.armed = "1"; this.textContent = "한 번 더 누르면 초기화";
+      var b = this; setTimeout(function(){ b.dataset.armed = "0"; b.textContent = "상태 초기화"; }, 4000);
+      return;
+    }
+    this.dataset.armed = "0"; this.textContent = "상태 초기화";
+    api("/api/reset", {}).then(function(){ toast("상태를 초기화했습니다"); S.formLoaded = false; load(); })
+      .catch(function(e){ toast(e.message, true); });
+  });
+
+  $("btnCheck").addEventListener("click", function(){
+    toast("연결 점검 중…");
+    api("/api/check").then(function(j){
+      if (j.ok){ toast("연결 정상 · " + j.steps.map(function(s){ return s.name; }).join(" / ")); }
+      else { toast(j.error || "점검 실패", true); }
+      load();
+    }).catch(function(e){ toast(e.message, true); });
+  });
+
+  /* 모드 전환 */
+  var modal = $("liveModal");
+  $("btnDry").addEventListener("click", function(){
+    api("/api/mode", {dry_run:true}).then(function(){ toast("가상 주문 모드로 바꿨습니다"); load(); })
+      .catch(function(e){ toast(e.message, true); });
+  });
+  $("btnLive").addEventListener("click", function(){
+    $("liveAck").checked = false; $("liveOk").disabled = true; modal.hidden = false;
+  });
+  $("liveAck").addEventListener("change", function(){ $("liveOk").disabled = !this.checked; });
+  $("liveCancel").addEventListener("click", function(){ modal.hidden = true; });
+  modal.addEventListener("click", function(e){ if (e.target.dataset.close) modal.hidden = true; });
+  $("liveOk").addEventListener("click", function(){
+    api("/api/mode", {dry_run:false, ack:"실거래"}).then(function(){
+      modal.hidden = true; toast("실거래 모드로 전환했습니다", true); load();
+    }).catch(function(e){ toast(e.message, true); });
+  });
+  document.addEventListener("keydown", function(e){ if (e.key === "Escape") modal.hidden = true; });
+})();
+</script>
+</body>
+</html>

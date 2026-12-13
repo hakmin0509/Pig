@@ -1,0 +1,21 @@
+{
+  "symbol": "005930",
+  "name": "삼성전자",
+  "base_price": null,
+  "drop_step_pct": 2.0,
+  "tranches": 5,
+  "take_profit_pct": 3.0,
+  "stop_loss_pct": 5.0,
+  "per_buy_krw": 100000,
+  "daily_limit_krw": 500000,
+  "poll_seconds": 30,
+  "market_hours_only": true,
+  "reenter_same_day": false,
+  "mode": "mean_reversion",
+  "pullback_pct": 1.0,
+  "breakout_k": 0.5,
+  "max_hold_minutes": 0,
+  "exit_at_close": false,
+  "close_before_minutes": 10,
+  "prev_day_range_pct": 2.0
+}

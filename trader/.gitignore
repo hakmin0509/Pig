@@ -1,0 +1,9 @@
+.env
+state.json
+trades.jsonl
+logs/
+.token_cache.json
+__pycache__/
+*.pyc
+STOP
+.spec/
