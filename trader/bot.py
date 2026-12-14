@@ -239,7 +239,13 @@ class Strategy:
     max_hold_minutes: int = 0             # 0 이면 시간 청산 없음
     exit_at_close: bool = False           # 장 마감 전 청산
     close_before_minutes: int = 10        # 마감 몇 분 전에 청산할지
-    prev_day_range_pct: float = 2.0       # 일봉을 못 받을 때 쓰는 전일 변동폭 추정치
+prev_day_range_pct: float = 2.0       # 일봉을 못 받을 때 쓰는 전일 변동폭 추정치
+    # ── qlib 스타일 ──
+    max_position_pct: float = 60.0        # 한 종목 최대 비중 (일일 한도 대비 %)
+    fee_bps: float = 1.5                  # 수수료 (bp, 1bp=0.01%)
+    slippage_bps: float = 5.0             # 슬리피지 추정 (bp)
+    sell_tax_bps: float = 15.0            # 매도 세금 추정 (bp)
+    min_score: float = 50.0               # 종목 점수 최소 기준 (0~100)
 
     def normalized(self) -> "Strategy":
         s = Strategy(**asdict(self))
@@ -263,6 +269,11 @@ class Strategy:
         s.exit_at_close = bool(s.exit_at_close)
         s.close_before_minutes = min(60, max(0, int(s.close_before_minutes if s.close_before_minutes is not None else 10)))
         s.prev_day_range_pct = min(10.0, max(0.2, float(s.prev_day_range_pct or 2.0)))
+        s.max_position_pct = min(100.0, max(1.0, float(s.max_position_pct or 60.0)))
+        s.fee_bps = min(100.0, max(0.0, float(s.fee_bps or 0.0)))
+        s.slippage_bps = min(100.0, max(0.0, float(s.slippage_bps or 0.0)))
+        s.sell_tax_bps = min(100.0, max(0.0, float(s.sell_tax_bps or 0.0)))
+        s.min_score = min(100.0, max(0.0, float(s.min_score or 0.0)))
         return s
 
     @property
@@ -288,9 +299,11 @@ class Strategy:
         if b <= 0:
             return []
         rows, cum = [], 0
+        cap_krw = int(self.daily_limit_krw * self.max_position_pct / 100.0)
+        per_buy = min(self.per_buy_krw, cap_krw)
         for n in range(1, self.tranches + 1):
             price = self.level_price(b, n)
-            qty = int(self.per_buy_krw // price) if price > 0 else 0
+            qty = int(per_buy // price) if price > 0 else 0
             amount = qty * price
             cum += amount
             rows.append({
@@ -300,7 +313,7 @@ class Strategy:
                 "qty": qty,
                 "amount": amount,
                 "cum": cum,
-                "over_limit": cum > self.daily_limit_krw,
+                "over_limit": cum > min(self.daily_limit_krw, cap_krw),
             })
         return rows
 
