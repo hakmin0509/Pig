@@ -17,5 +17,10 @@
   "max_hold_minutes": 0,
   "exit_at_close": false,
   "close_before_minutes": 10,
-  "prev_day_range_pct": 2.0
+  "prev_day_range_pct": 2.0,
+  "max_position_pct": 60.0,
+  "fee_bps": 1.5,
+  "slippage_bps": 5.0,
+  "sell_tax_bps": 15.0,
+  "min_score": 50.0
 }
