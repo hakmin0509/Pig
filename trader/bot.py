@@ -37,6 +37,16 @@ from typing import Any, Dict, List, Optional
 
 import requests
 
+try:
+    from qlib_style import score_symbol
+except ImportError:
+    score_symbol = None  # type: ignore[assignment]
+
+try:
+    from market_context import base_rate_pct, investor_flow_krw, market_score_adjustment
+except ImportError:
+    base_rate_pct = investor_flow_krw = market_score_adjustment = None  # type: ignore[assignment]
+
 # ──────────────────────────────────────────────────────────────
 # 경로 / 기본값
 # ──────────────────────────────────────────────────────────────
@@ -1063,7 +1073,7 @@ class Engine:
             return
         self.state["day_ctx_at"] = now_kst().isoformat(timespec="seconds")
         try:
-            rows = self.broker.candles(self.strategy.symbol, "1d", 5)
+            rows = self.broker.candles(self.strategy.symbol, "1d", 60)
         except TossAPIError as exc:
             self.state["day_ctx_error"] = exc.friendly()
             emit("info", f"일봉 조회 실패 — 전일 변동폭은 {self.strategy.prev_day_range_pct:g}% 추정치로 계산합니다")
@@ -1080,6 +1090,7 @@ class Engine:
                     "high": float(row.get("highPrice") or 0),
                     "low": float(row.get("lowPrice") or 0),
                     "close": float(row.get("closePrice") or 0),
+                    "volume": float(row.get("volume") or 0),
                 })
             except (TypeError, ValueError):
                 continue
@@ -1095,6 +1106,22 @@ class Engine:
             self.state["prev_low"] = prev["low"] or None
         if today_row and today_row["open"]:
             self.state["day_open"] = round_tick(today_row["open"], "near")
+        closes = [c["close"] for c in candles if c["close"] > 0]
+        volumes = [c["volume"] for c in candles if c["close"] > 0]
+        if score_symbol is not None and len(closes) >= 21:
+            score = score_symbol(closes, volumes)
+            # 수급·금리 조정 (키가 없으면 0점 조정)
+            if market_score_adjustment is not None:
+                flow = investor_flow_krw() if investor_flow_krw else None
+                rate = base_rate_pct() if base_rate_pct else None
+                self.state["market_flow"] = flow
+                self.state["base_rate_pct"] = rate
+                score = max(0.0, min(100.0, score + market_score_adjustment(flow, rate)))
+            self.state["symbol_score"] = score
+            self.state["symbol_score_closes"] = len(closes)
+        else:
+            self.state["symbol_score"] = None
+            self.state["symbol_score_closes"] = len(closes)
         self.state["day_ctx_day"] = today
         self.state["day_ctx_error"] = None
         self.store.save(self.state)
@@ -1176,6 +1203,16 @@ class Engine:
         amount = req.price * req.quantity
 
         if req.side == "BUY":
+            if getattr(st, "min_score", 0) and float(st.min_score) > 0:
+                score = self.state.get("symbol_score")
+                if score is None:
+                    reasons.append(
+                        "종목 점수를 아직 계산하지 못해 매수를 멈춥니다"
+                        f"(일봉 {self.state.get('symbol_score_closes', 0)}개, 21개 필요).")
+                elif float(score) < float(st.min_score):
+                    reasons.append(
+                        f"종목 점수 {float(score):.1f}점이 최소 기준 "
+                        f"{float(st.min_score):.1f}점 미만이라 매수하지 않습니다.")
             if amount > st.per_buy_krw * 1.02:
                 reasons.append(f"1회 매수 상한 초과: {amount:,}원 > {st.per_buy_krw:,}원")
             if self.state["day_invested"] + amount > st.daily_limit_krw:
