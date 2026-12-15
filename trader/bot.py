@@ -46,6 +46,10 @@ try:
     from market_context import base_rate_pct, investor_flow_krw, market_score_adjustment
 except ImportError:
     base_rate_pct = investor_flow_krw = market_score_adjustment = None  # type: ignore[assignment]
+try:
+    from sector_context import sector_of, sector_score_adjustment
+except ImportError:
+    sector_of = sector_score_adjustment = None  # type: ignore[assignment]
 
 # ──────────────────────────────────────────────────────────────
 # 경로 / 기본값
@@ -1117,6 +1121,9 @@ class Engine:
                 self.state["market_flow"] = flow
                 self.state["base_rate_pct"] = rate
                 score = max(0.0, min(100.0, score + market_score_adjustment(flow, rate)))
+            if sector_score_adjustment is not None:
+                self.state["sector"] = sector_of(self.strategy.symbol) if sector_of else None
+                score = max(0.0, min(100.0, score + sector_score_adjustment(self.strategy.symbol)))
             self.state["symbol_score"] = score
             self.state["symbol_score_closes"] = len(closes)
         else:
