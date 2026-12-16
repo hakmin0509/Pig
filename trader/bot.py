@@ -50,6 +50,10 @@ try:
     from sector_context import sector_of, sector_score_adjustment
 except ImportError:
     sector_of = sector_score_adjustment = None  # type: ignore[assignment]
+try:
+    from relative_strength_context import relative_strength_adjustment, relative_strength_pct
+except ImportError:
+    relative_strength_adjustment = relative_strength_pct = None  # type: ignore[assignment]
 
 # ──────────────────────────────────────────────────────────────
 # 경로 / 기본값
@@ -1124,6 +1128,9 @@ class Engine:
             if sector_score_adjustment is not None:
                 self.state["sector"] = sector_of(self.strategy.symbol) if sector_of else None
                 score = max(0.0, min(100.0, score + sector_score_adjustment(self.strategy.symbol)))
+            if relative_strength_adjustment is not None:
+                self.state["relative_strength_pct"] = relative_strength_pct(closes) if relative_strength_pct else None
+                score = max(0.0, min(100.0, score + relative_strength_adjustment(closes)))
             self.state["symbol_score"] = score
             self.state["symbol_score_closes"] = len(closes)
         else:
